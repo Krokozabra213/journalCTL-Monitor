@@ -1,0 +1,33 @@
+[Unit]
+Description=JournalCtl Monitor — Ubuntu security updates and reboot notices
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/journalctl-monitor --updates
+EnvironmentFile=/etc/journalctl-monitor/settings
+LoadCredential=token:/etc/journalctl-monitor/token
+LoadCredential=chat-id:/etc/journalctl-monitor/chat-id
+StateDirectory=journalctl-monitor-updates
+StateDirectoryMode=0700
+DynamicUser=yes
+UMask=0077
+TimeoutStartSec=90s
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryMax=384M
+TasksMax=32

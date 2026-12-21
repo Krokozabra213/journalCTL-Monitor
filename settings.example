@@ -1,0 +1,6 @@
+# Short public label (letters, digits, dot, underscore and hyphen).
+MONITOR_SERVER=leadogen
+# Optional: exact addresses or CIDR networks separated by commas.
+# Example addresses are reserved for documentation. Use YOUR client IPs, not the VPS IP.
+# MONITOR_TRUSTED=192.0.2.1,2001:db8::1
+MONITOR_TRUSTED=

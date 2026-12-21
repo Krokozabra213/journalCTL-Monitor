@@ -1,0 +1,10 @@
+/journalctl-monitor
+/bin/
+/state/
+/.env
+/.env.*
+/token
+/chat-id
+/settings
+*.test
+*.log
