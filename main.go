@@ -165,13 +165,14 @@ func (m *monitor) boot(ctx context.Context, id string, now time.Time) error {
 }
 
 func journalArgs(s state) []string {
-	a := []string{"--system", "--no-pager", "--follow", "--no-tail", "--output=json", "--output-fields=MESSAGE,_UID,_COMM"}
+	a := []string{"--system", "--no-pager", "--follow", "--no-tail", "--output=json", "--output-fields=MESSAGE,_UID,_COMM,_SYSTEMD_UNIT,_TRANSPORT"}
 	if s.Cursor != "" {
 		a = append(a, "--after-cursor="+s.Cursor)
 	} else {
 		a = append(a, fmt.Sprintf("--since=@%d", s.Since/1000000))
 	}
-	return append(a, "_UID=0", "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth")
+	return append(a, "_UID=0", "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth",
+		"+", "_UID=0", "_SYSTEMD_UNIT=fail2ban.service", "_TRANSPORT=stdout")
 }
 
 // journalctl may exit successfully with no readable system journal. Check

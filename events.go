@@ -31,27 +31,32 @@ type entry struct {
 	Micros  string          `json:"__REALTIME_TIMESTAMP"`
 	UID     string          `json:"_UID"`
 	Command string          `json:"_COMM"`
+	Unit    string          `json:"_SYSTEMD_UNIT"`
+	Source  string          `json:"_TRANSPORT"`
 	Message json.RawMessage `json:"MESSAGE"`
 }
 
 // One pending notification is sufficient: the next record stays in journald
 // until the previous one is acknowledged. No SSH keys or full journal lines.
 type state struct {
-	Since       int64
-	Cursor      string
-	Boot        string
-	Seen        []string
-	WindowStart int64
-	Failures    int
-	Pending     string
-	Updates     *updateHistory  `json:",omitempty"`
-	Network     *networkHistory `json:",omitempty"`
+	Since         int64
+	Cursor        string
+	Boot          string
+	Seen          []string
+	WindowStart   int64
+	Failures      int
+	LastBanNotice int64 `json:",omitempty"`
+	MutedBans     int   `json:",omitempty"`
+	Pending       string
+	Updates       *updateHistory  `json:",omitempty"`
+	Network       *networkHistory `json:",omitempty"`
 }
 
 var (
 	login    = regexp.MustCompile(`^Accepted ([a-zA-Z0-9_./-]{1,48}) for ([^[:space:]]+) from ([0-9a-fA-F.:]+) port [0-9]{1,5} ssh2(:|$)`)
 	userName = regexp.MustCompile(`^[a-zA-Z0-9_.@-]{1,64}$`)
 	failure  = regexp.MustCompile(`^(Failed [a-zA-Z0-9_./-]+ for |Invalid user ).* from [0-9a-fA-F.:]+ port [0-9]{1,5}( |$)`)
+	banLine  = regexp.MustCompile(`^(?:[0-9-]+ [0-9:,.]+ +)?fail2ban\.actions +\[[0-9]+\]: +NOTICE +\[sshd\] Ban ([0-9a-fA-F.:]+)$`)
 )
 
 func (c config) stamp(at time.Time) string {
@@ -59,11 +64,35 @@ func (c config) stamp(at time.Time) string {
 }
 
 func (c config) alert(s *state, e entry, at time.Time) string {
-	if e.UID != "0" || !slices.Contains([]string{"sshd", "sshd-session", "sshd-auth"}, e.Command) {
+	if e.UID != "0" {
 		return ""
 	}
 	var message string
 	if json.Unmarshal(e.Message, &message) != nil || strings.ContainsAny(message, "\r\n") {
+		return ""
+	}
+	if e.Unit == "fail2ban.service" {
+		if e.Source != "stdout" {
+			return ""
+		}
+		match := banLine.FindStringSubmatch(message)
+		if match == nil {
+			return ""
+		}
+		if _, err := netip.ParseAddr(match[1]); err != nil {
+			return ""
+		}
+		// Never forward the source IP, action output or raw journal record.
+		t := at.Unix()
+		if s.LastBanNotice > 0 && t >= s.LastBanNotice && t-s.LastBanNotice < 600 {
+			s.MutedBans++
+			return ""
+		}
+		n := s.MutedBans + 1
+		s.LastBanNotice, s.MutedBans = t, 0
+		return fmt.Sprintf("🛡 Fail2Ban · блокировка SSH\n%s\nНовых событий блокировки: %d. Только SSH, не сайт.", c.stamp(at), n)
+	}
+	if !slices.Contains([]string{"sshd", "sshd-session", "sshd-auth"}, e.Command) {
 		return ""
 	}
 	m := login.FindStringSubmatch(message)
