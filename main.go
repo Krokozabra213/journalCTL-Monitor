@@ -231,7 +231,7 @@ func (m *monitor) consume(ctx context.Context, out io.Reader) error {
 	return errJournal
 }
 
-func run(ctx context.Context, updates bool) error {
+func run(ctx context.Context, mode string) error {
 	c, err := parseConfig(os.Getenv("MONITOR_SERVER"), os.Getenv("MONITOR_TRUSTED"))
 	if err != nil {
 		return err
@@ -256,7 +256,10 @@ func run(ctx context.Context, updates bool) error {
 	if err = m.restore(time.Now()); err != nil {
 		return err
 	}
-	if updates {
+	if mode == "--network" {
+		return m.watchNetwork(ctx)
+	}
+	if mode == "--updates" {
 		return m.checkUpdates(ctx)
 	}
 	if !journalReady(ctx) {
@@ -287,13 +290,23 @@ func main() {
 		fmt.Println(c.updateText(ubuntuStatus{Security: 3, Reboot: true}, time.Now()))
 		return
 	}
-	updates := len(os.Args) == 2 && os.Args[1] == "--updates"
-	if len(os.Args) != 1 && !updates {
-		log.Fatal("journalctl-monitor [--demo|--updates]")
+	var mode string
+	if len(os.Args) == 2 {
+		mode = os.Args[1]
+	}
+	if len(os.Args) > 2 || (len(os.Args) == 2 && mode != "--updates" && mode != "--network" && mode != "--network-check") {
+		log.Fatal("journalctl-monitor [--demo|--updates|--network|--network-check]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, updates); err != nil && !errors.Is(err, context.Canceled) {
+	if mode == "--network-check" {
+		if readNetwork(ctx).missing != 0 {
+			log.Fatal("network probes unavailable")
+		}
+		fmt.Println("Network probes OK")
+		return
+	}
+	if err := run(ctx, mode); err != nil && !errors.Is(err, context.Canceled) {
 		log.Fatal(err)
 	}
 }

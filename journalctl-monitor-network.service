@@ -1,0 +1,40 @@
+[Unit]
+Description=JournalCtl Monitor — network and HTTP pressure
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/lib/journalctl-monitor/network --network
+EnvironmentFile=/etc/journalctl-monitor/settings
+Environment=MONITOR_INTERFACE=eth0
+LoadCredential=token:/etc/journalctl-monitor/token
+LoadCredential=chat-id:/etc/journalctl-monitor/chat-id
+StateDirectory=journalctl-monitor-network
+StateDirectoryMode=0700
+DynamicUser=yes
+UMask=0077
+Restart=on-failure
+RestartSec=20s
+TimeoutStopSec=15s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryMax=64M
+CPUQuota=10%
+TasksMax=24
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

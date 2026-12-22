@@ -44,7 +44,8 @@ type state struct {
 	WindowStart int64
 	Failures    int
 	Pending     string
-	Updates     *updateHistory `json:",omitempty"`
+	Updates     *updateHistory  `json:",omitempty"`
+	Network     *networkHistory `json:",omitempty"`
 }
 
 var (
